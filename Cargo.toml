@@ -1,0 +1,15 @@
+[package]
+name = "envcheck"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+owo-colors = "4"
+
+[[bin]]
+name = "envcheck"
+path = "src/main.rs"
+
+[dev-dependencies]
+tempfile = "3"
