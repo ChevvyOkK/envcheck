@@ -77,6 +77,14 @@ cargo build --release
 
 Needs Rust 2024 edition (stable). No non-Rust dependencies.
 
+> On Windows with MinGW, if your checkout path contains non-ASCII
+> characters, the linker may fail. Work around it locally (not committed —
+> it's a machine-specific path) with a `.cargo/config.toml`:
+> ```toml
+> [build]
+> target-dir = "C:/some/ascii/only/path"
+> ```
+
 ## Tests
 
 ```bash

@@ -1,1 +1,6 @@
 /target
+
+# Local-machine-only workaround, see README "Building from source" — this
+# repo's checkout path may contain non-ASCII characters, which the MinGW
+# linker chokes on. Not portable, so not committed.
+/.cargo/config.toml
