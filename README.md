@@ -1,5 +1,7 @@
 # envcheck
 
+![Rust](https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white)
+
 A small CLI that validates environment variables against a `.env.example`-style
 schema — so a missing or malformed config value fails loudly on your machine
 or in CI, instead of silently in production.
