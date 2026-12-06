@@ -14,20 +14,18 @@ pub fn print(report: &Report, strict: bool) {
             Finding::InvalidRequired {
                 name,
                 expected_type,
-                value,
             } => {
                 println!(
-                    "  {} {name} = \"{value}\" — не похоже на {expected_type}",
+                    "  {} {name} — значение скрыто, не похоже на {expected_type}",
                     "✗".red().bold()
                 );
             }
             Finding::InvalidOptional {
                 name,
                 expected_type,
-                value,
             } => {
                 println!(
-                    "  {} {name} = \"{value}\" — не похоже на {expected_type}",
+                    "  {} {name} — значение скрыто, не похоже на {expected_type}",
                     "!".yellow().bold()
                 );
             }

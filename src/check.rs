@@ -4,26 +4,11 @@ use crate::schema::Schema;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Finding {
-    Missing {
-        name: String,
-    },
-    InvalidRequired {
-        name: String,
-        expected_type: String,
-        value: String,
-    },
-    InvalidOptional {
-        name: String,
-        expected_type: String,
-        value: String,
-    },
-    UsingDefault {
-        name: String,
-        default: String,
-    },
-    Undeclared {
-        name: String,
-    },
+    Missing { name: String },
+    InvalidRequired { name: String, expected_type: String },
+    InvalidOptional { name: String, expected_type: String },
+    UsingDefault { name: String, default: String },
+    Undeclared { name: String },
 }
 
 #[derive(Debug, Default)]
@@ -72,13 +57,11 @@ pub fn run(schema: &Schema, actual: &BTreeMap<String, String>) -> Report {
                         report.findings.push(Finding::InvalidRequired {
                             name: var.name.clone(),
                             expected_type: var.var_type.to_string(),
-                            value: value.clone(),
                         });
                     } else {
                         report.findings.push(Finding::InvalidOptional {
                             name: var.name.clone(),
                             expected_type: var.var_type.to_string(),
-                            value: value.clone(),
                         });
                     }
                 }
@@ -146,6 +129,23 @@ mod tests {
         actual.insert("WEB_ORIGIN".to_string(), "not-a-url".to_string());
         let report = run(&schema, &actual);
         assert!(report.has_errors());
+    }
+
+    #[test]
+    fn findings_never_carry_the_offending_value() {
+        // The value may be a secret (a connection string with a password, a
+        // token). Findings must not hold it, so no printer can leak it.
+        let schema = schema_with(vec![SchemaVar {
+            name: "DATABASE_URL".into(),
+            required: true,
+            var_type: VarType::Url,
+            default: None,
+        }]);
+        let mut actual = BTreeMap::new();
+        actual.insert("DATABASE_URL".to_string(), "hunter2-not-a-url".to_string());
+        let report = run(&schema, &actual);
+        assert!(report.has_errors());
+        assert!(!format!("{:?}", report.findings).contains("hunter2"));
     }
 
     #[test]

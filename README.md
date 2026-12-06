@@ -35,8 +35,34 @@ envcheck --schema .env.example
 envcheck --schema .env.example --env .env --strict
 ```
 
-Exit code is `0` if everything required is present and valid, `1` if not —
-so it plugs straight into a CI step or a pre-deploy hook.
+Exit codes: `0` everything required is present and valid, `1` a required
+variable is missing or malformed (or an undeclared one with `--strict`),
+`2` the schema or `.env` file could not be read. It plugs straight into a CI
+step or a pre-deploy hook.
+
+### Secrets
+
+`envcheck` never prints a variable's value. A malformed value is reported by
+name and expected type only (e.g. `DATABASE_URL — значение скрыто, не похоже
+на url`), so a connection string with a password cannot end up in CI logs.
+Nothing is sent over the network; the tool only reads the two files you point
+it at, or the process environment.
+
+### GitHub Actions
+
+```yaml
+- name: Install envcheck
+  run: cargo install --git https://github.com/ChevvyOkK/envcheck --locked
+- name: Validate environment
+  run: envcheck --schema .env.example --strict
+  env:
+    DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    WEB_ORIGIN: ${{ vars.WEB_ORIGIN }}
+```
+
+Or download a prebuilt binary from the
+[releases page](https://github.com/ChevvyOkK/envcheck/releases) instead of
+compiling.
 
 ## Schema format
 
@@ -71,13 +97,23 @@ is missing or obviously wrong" before deploy, not being a full `.env`
 runtime. Silent, clever parsing is exactly the kind of thing that caused the
 bug this tool exists to catch.
 
+## Install
+
+```bash
+cargo install --git https://github.com/ChevvyOkK/envcheck --locked
+```
+
+Prebuilt archives (Linux x86_64, Windows x86_64, macOS arm64/x86_64) with
+`.sha256` sidecars are attached to each GitHub release, built by
+[`release.yml`](.github/workflows/release.yml) when a `v*` tag is pushed.
+
 ## Building from source
 
 ```bash
 cargo build --release
 ```
 
-Needs Rust 2024 edition (stable). No non-Rust dependencies.
+Needs Rust 1.85+ (2024 edition). No non-Rust dependencies.
 
 > On Windows with MinGW, if your checkout path contains non-ASCII
 > characters, the linker may fail. Work around it locally (not committed —
