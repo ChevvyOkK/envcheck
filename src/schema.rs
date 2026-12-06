@@ -36,7 +36,8 @@ impl VarType {
                 }
                 None => false,
             },
-            VarType::Number => value.parse::<f64>().is_ok(),
+            // "NaN" and "inf" parse as f64 but are not config numbers.
+            VarType::Number => value.parse::<f64>().is_ok_and(f64::is_finite),
             VarType::Bool => matches!(
                 value.to_ascii_lowercase().as_str(),
                 "true" | "false" | "1" | "0" | "yes" | "no"
@@ -80,6 +81,8 @@ pub struct Schema {
 pub fn parse(path: &Path) -> Result<Schema, String> {
     let content =
         fs::read_to_string(path).map_err(|e| format!("не удалось прочитать {path:?}: {e}"))?;
+
+    let content = content.strip_prefix('\u{feff}').unwrap_or(&content);
 
     let mut schema = Schema::default();
     let mut pending_optional = false;
@@ -145,6 +148,17 @@ mod tests {
         let mut file = tempfile::NamedTempFile::new().unwrap();
         file.write_all(contents.as_bytes()).unwrap();
         file
+    }
+
+    #[test]
+    fn schema_with_bom_keeps_first_key() {
+        let file = write_temp("\u{feff}DATABASE_URL=\n");
+        assert!(
+            parse(file.path())
+                .unwrap()
+                .vars
+                .contains_key("DATABASE_URL")
+        );
     }
 
     #[test]
@@ -214,6 +228,8 @@ mod tests {
         assert!(VarType::Number.matches("42"));
         assert!(VarType::Number.matches("3.14"));
         assert!(!VarType::Number.matches("not-a-number"));
+        assert!(!VarType::Number.matches("NaN"));
+        assert!(!VarType::Number.matches("inf"));
     }
 
     #[test]

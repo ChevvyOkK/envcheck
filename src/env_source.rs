@@ -10,6 +10,10 @@ pub fn parse_env_file(path: &Path) -> Result<BTreeMap<String, String>, String> {
     let content =
         fs::read_to_string(path).map_err(|e| format!("не удалось прочитать {path:?}: {e}"))?;
 
+    // Editors on Windows often save UTF-8 with a BOM; without this the first
+    // key would silently become "\u{feff}KEY" and be reported as missing.
+    let content = content.strip_prefix('\u{feff}').unwrap_or(&content);
+
     let mut vars = BTreeMap::new();
     for raw_line in content.lines() {
         let line = raw_line.trim();
@@ -38,7 +42,16 @@ fn strip_matching_quotes(value: &str) -> &str {
 }
 
 pub fn from_process_env() -> BTreeMap<String, String> {
-    std::env::vars().collect()
+    // `std::env::vars()` panics on a non-UTF-8 name or value; a validator
+    // must not crash on the environment it is asked to inspect.
+    std::env::vars_os()
+        .map(|(k, v)| {
+            (
+                k.to_string_lossy().into_owned(),
+                v.to_string_lossy().into_owned(),
+            )
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -49,7 +62,7 @@ mod tests {
     #[test]
     fn parses_basic_assignment() {
         let mut file = tempfile::NamedTempFile::new().unwrap();
-        write!(file, "FOO=bar\n").unwrap();
+        writeln!(file, "FOO=bar").unwrap();
         let vars = parse_env_file(file.path()).unwrap();
         assert_eq!(vars.get("FOO"), Some(&"bar".to_string()));
     }
@@ -61,6 +74,15 @@ mod tests {
         let vars = parse_env_file(file.path()).unwrap();
         assert_eq!(vars.get("FOO"), Some(&"bar baz".to_string()));
         assert_eq!(vars.get("QUX"), Some(&"single".to_string()));
+    }
+
+    #[test]
+    fn strips_utf8_bom_and_handles_crlf() {
+        let mut file = tempfile::NamedTempFile::new().unwrap();
+        write!(file, "\u{feff}FOO=bar\r\nBAZ=1\r\n").unwrap();
+        let vars = parse_env_file(file.path()).unwrap();
+        assert_eq!(vars.get("FOO"), Some(&"bar".to_string()));
+        assert_eq!(vars.get("BAZ"), Some(&"1".to_string()));
     }
 
     #[test]
